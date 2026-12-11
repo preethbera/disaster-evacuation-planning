@@ -1,0 +1,32 @@
+name: joso_kinugawa_2015
+crs: "EPSG:32654"
+
+# Approximate working envelope.
+bbox_lonlat:
+  west: 139.940
+  south: 35.985
+  east: 140.035
+  north: 36.145
+
+# Flood time axis is measured in seconds since the breach.
+event:
+  breach_time_jst: "2015-09-10 12:50"
+  time_zero: breach
+
+# Approximate location, subject to refinement.
+breach:
+  lat: 36.0916
+  lon: 139.9625
+  x: 406599.27
+  y: 3994606.49
+
+dem:
+  resolution_m: 10
+
+paths:
+  dem: data/interim/joso_dem_10m_utm54n_filled.tif
+  dem_unfilled: data/interim/joso_dem_10m_utm54n.tif
+  network_graphml: data/processed/network/joso_roads_utm54n_clean.graphml
+  network_gpkg: data/processed/network/joso_roads_utm54n_clean.gpkg
+  flood: data/processed/flood/flood.nc
+  edge_timeseries: data/processed/edge_timeseries.parquet

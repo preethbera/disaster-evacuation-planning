@@ -1,0 +1,14 @@
+# synthetic values are test-fixture values, not physical
+model: synthetic
+synthetic:
+  resolution_m: 20
+  duration_s: 86400
+  output_interval_s: 3600
+  peak_depth_m: 3.0
+  depth_decay_length_m: 3000
+  peak_speed_ms: 3.0
+  speed_decay_length_m: 1500
+  front_speed_ms: 0.5
+  rise_time_s: 3600
+  recession_start_s: 64800
+  dry_depth_m: 0.01

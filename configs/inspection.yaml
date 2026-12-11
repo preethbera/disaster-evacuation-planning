@@ -1,0 +1,10 @@
+times_s:
+  - 3600
+  - 21600
+  - 43200
+variables:
+  - depth_max
+  - speed_max
+n_timeseries_edges: 5
+output_dir: outputs/figures
+dpi: 150
