@@ -1,0 +1,37 @@
+run: anuga_smoke
+model: anuga
+
+# UTM 54N, cropped; north part is upstream of the breach
+domain:
+  x_min_m: 405600
+  x_max_m: 407600
+  y_min_m: 3993600
+  y_max_m: 3995600
+
+mesh:
+  max_triangle_area_m2: 4000
+  refine_radius_m: 500
+  refine_triangle_area_m2: 500
+
+friction:
+  # PLACEHOLDER
+  manning_n: 0.035
+
+breach:
+  # PLACEHOLDER; breach point comes from study_area.yaml
+  inflow_radius_m: 60
+
+hydrograph:
+  # PLACEHOLDER - to be replaced with values from published Kinugawa studies; the triangle volume is about 40e6 m3
+  times_s: [0, 120, 3600]
+  discharge_m3s: [0, 200, 0]
+  expected_volume_m3: [34.0e6, 44.0e6]
+
+simulation:
+  final_time_s: 300
+  output_interval_s: 60
+
+export:
+  resolution_m: 20
+  epsilon_depth_m: 0.001
+  dry_depth_m: 0.01
