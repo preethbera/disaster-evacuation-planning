@@ -353,6 +353,8 @@ def simulate(
     sim_cfg = flood_cfg["simulation"]
     yieldstep = float(sim_cfg["output_interval_s"])
     finaltime = float(sim_cfg["final_time_s"])
+    max_timestep_s = float(sim_cfg["max_timestep_s"])
+    domain.set_evolve_max_timestep(max_timestep_s)  # verify on Kaggle
 
     t_start = time.perf_counter()
     for t in domain.evolve(yieldstep=yieldstep, finaltime=finaltime):  # verify on Kaggle
