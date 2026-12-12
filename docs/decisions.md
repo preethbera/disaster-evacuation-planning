@@ -19,6 +19,7 @@
 - **D15. Named runs and flood configs:** Each flood source is a named run (for example, `synthetic`, `anuga_v1`) with one config file per flood model in `configs/flood/`, writing outputs under `data/processed/flood/<run>/`, `data/processed/edge_timeseries/<run>/`, and `outputs/figures/<run>/`. Reason: Keeps outputs from different flood sources and test fixtures cleanly separated and reproducible.
 - **D16. Stage numbering:** Stage `00` is the one-off Kaggle notebook (`notebooks/00_prepare_terrain_and_network.ipynb`), and executable pipeline scripts in `scripts/` start at `01`. Reason: Reflects the executed order of pipeline stages without renumbering existing scripts when new models are added.
 - **D17. ANUGA run settings (all placeholders):** Cropped domain x 404600-413000, y 3982900-3997000; dry start; reflective boundaries; Manning n 0.035; breach inflow in a 60 m radius circle with a triangular hydrograph (0 -> 673 m3/s at 3 h -> 0 at 33 h, about 40 million m3); coarse test mesh. Run names: `anuga_test` (test), `anuga_v1` (later). Reason: Establishes a fast, bounded test configuration for verifying ANUGA simulation and `flood.nc` export on Kaggle before full-duration calibration.
+  - Run `anuga_v1`: full 33 h hydrograph (118800 s), output every 600 s, same mesh and placeholders as `anuga_test`; run through a Save & Run All notebook (`docs/running_on_kaggle.md`).
 
 ## Assumptions and limitations
 
