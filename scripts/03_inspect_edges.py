@@ -1,5 +1,12 @@
+"""Generate inspection figures for per-edge flood depth and speed.
+
+Usage:
+    python scripts/03_inspect_edges.py --run synthetic
+"""
+
 from __future__ import annotations
 
+import argparse
 import logging
 from pathlib import Path
 
@@ -14,6 +21,7 @@ import pandas as pd
 from evac.flood.schema import load_flood
 from evac.network.load import load_edges
 from evac.utils.config import load_config
+from evac.utils.paths import edge_table_path, figures_dir, flood_path
 from evac.utils.plotting import (
     nearest_time,
     plot_edge_timeseries,
@@ -22,6 +30,17 @@ from evac.utils.plotting import (
 )
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _parse_args() -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(description="Inspect edge-level flood outputs.")
+    parser.add_argument(
+        "--run",
+        required=True,
+        help="Flood run name (for example, synthetic).",
+    )
+    return parser.parse_args()
 
 
 def _matching_limits(
@@ -43,18 +62,21 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    args = _parse_args()
+    run_name = str(args.run)
+
     study_cfg = load_config(Path("configs/study_area.yaml"))
     inspect_cfg = load_config(Path("configs/inspection.yaml"))
 
     edges_gdf = load_edges(study_cfg["paths"]["network_gpkg"])
-    table = pd.read_parquet(study_cfg["paths"]["edge_timeseries"])
+    table = pd.read_parquet(edge_table_path(study_cfg, run_name))
 
-    output_dir = Path(inspect_cfg["output_dir"])
+    output_dir = figures_dir(study_cfg, run_name)
     output_dir.mkdir(parents=True, exist_ok=True)
     dpi = int(inspect_cfg["dpi"])
     variables = list(inspect_cfg["variables"])
 
-    with load_flood(study_cfg["paths"]["flood"]) as ds:
+    with load_flood(flood_path(study_cfg, run_name)) as ds:
         flood_times = ds.coords["time"].values
         for target_t in inspect_cfg["times_s"]:
             t_val = float(target_t)
@@ -120,8 +142,9 @@ def main() -> None:
     fig.savefig(ts_path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
     LOGGER.info(
-        "Saved timeseries inspection figure: %s (edges=%s)",
+        "Saved timeseries inspection figure: %s (run=%s, edges=%s)",
         ts_path,
+        run_name,
         top_edge_ids,
     )
 

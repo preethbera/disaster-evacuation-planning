@@ -1,14 +1,34 @@
+"""Map flood depth and flow speed onto road edges and save the edge timeseries.
+
+Usage:
+    python scripts/02_map_to_edges.py --run synthetic
+"""
+
 from __future__ import annotations
 
+import argparse
 import logging
 from pathlib import Path
 
 from evac.flood.schema import load_flood
 from evac.mapping.edges import compute_edge_timeseries
+from evac.mapping.sampling import count_multipart
 from evac.network.load import load_edges
 from evac.utils.config import load_config
+from evac.utils.paths import edge_table_path, flood_path
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _parse_args() -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(description="Map flood fields onto road edges.")
+    parser.add_argument(
+        "--run",
+        required=True,
+        help="Flood run name (for example, synthetic).",
+    )
+    return parser.parse_args()
 
 
 def main() -> None:
@@ -17,13 +37,16 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    args = _parse_args()
+    run_name = str(args.run)
+
     study_cfg = load_config(Path("configs/study_area.yaml"))
     mapping_cfg = load_config(Path("configs/mapping.yaml"))
 
     edges_gdf = load_edges(study_cfg["paths"]["network_gpkg"])
-    n_non_linestring = int((edges_gdf.geometry.geom_type != "LineString").sum())
+    n_multipart = count_multipart(edges_gdf.geometry)
 
-    with load_flood(study_cfg["paths"]["flood"]) as ds:
+    with load_flood(flood_path(study_cfg, run_name)) as ds:
         n_time = ds.sizes["time"]
         df = compute_edge_timeseries(
             edges_gdf=edges_gdf,
@@ -32,7 +55,7 @@ def main() -> None:
             statistics=mapping_cfg["statistics"],
         )
 
-    out_path = Path(study_cfg["paths"]["edge_timeseries"])
+    out_path = edge_table_path(study_cfg, run_name)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(out_path, index=False)
 
@@ -56,10 +79,11 @@ def main() -> None:
     )
 
     LOGGER.info(
-        "Saved edge timeseries to %s | edges=%d | times=%d | rows=%d | "
+        "Saved edge timeseries to %s | run=%s | edges=%d | times=%d | rows=%d | "
         "sample_points=%d | edges_depth_max_gt_0=%d | max_depth=%.4f m | "
-        "max_speed=%.4f m/s | non_linestring_geoms=%d",
+        "max_speed=%.4f m/s | multipart_geoms=%d",
         out_path,
+        run_name,
         n_edges,
         n_time,
         n_rows,
@@ -67,7 +91,7 @@ def main() -> None:
         n_flooded_edges,
         max_depth,
         max_speed,
-        n_non_linestring,
+        n_multipart,
     )
 
 

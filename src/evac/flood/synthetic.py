@@ -1,40 +1,15 @@
+"""Synthetic radial flood test fixture (NOT a physical hydrodynamic model)."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping
-from pathlib import Path
 from typing import Any
 
 import numpy as np
-import rasterio
 import xarray as xr
 
-
-def grid_from_dem(
-    dem_path: str | Path,
-    resolution_m: float,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Build strictly increasing cell-centre x and y coordinates covering DEM bounds.
-
-    Args:
-        dem_path: Path to the reference DEM raster.
-        resolution_m: Target grid spacing in metres.
-
-    Returns:
-        Tuple of 1D float64 coordinate arrays (x, y) in metres, with y ordered
-        south to north.
-    """
-    res = float(resolution_m)
-    if res <= 0.0:
-        raise ValueError(f"resolution_m must be positive, got {resolution_m}.")
-
-    with rasterio.open(Path(dem_path)) as src:
-        bounds = src.bounds
-
-    nx = int(np.ceil((bounds.right - bounds.left) / res))
-    ny = int(np.ceil((bounds.top - bounds.bottom) / res))
-    x = bounds.left + (np.arange(nx, dtype=np.float64) + 0.5) * res
-    y = bounds.bottom + (np.arange(ny, dtype=np.float64) + 0.5) * res
-    return x, y
+from evac.flood.grid import grid_from_dem
+from evac.flood.schema import assemble_flood_dataset
 
 
 def _distance_grid(
@@ -104,44 +79,6 @@ def _time_factor(
     return ramp * recession[:, None, None]
 
 
-def _assemble_dataset(
-    x: np.ndarray,
-    y: np.ndarray,
-    times_s: np.ndarray,
-    depth: np.ndarray,
-    u: np.ndarray,
-    v: np.ndarray,
-    crs: str,
-) -> xr.Dataset:
-    """Package flood arrays into an xarray Dataset matching the flood schema.
-
-    Args:
-        x: 1D x coordinates in metres.
-        y: 1D y coordinates in metres.
-        times_s: 1D time coordinates in seconds since breach.
-        depth: 3D water depth array in metres, shape (time, y, x).
-        u: 3D x-velocity array in m/s, shape (time, y, x).
-        v: 3D y-velocity array in m/s, shape (time, y, x).
-        crs: Projected CRS string (for example, 'EPSG:32654').
-
-    Returns:
-        xarray Dataset with float32 depth, u, v and required global attributes.
-    """
-    return xr.Dataset(
-        data_vars={
-            "depth": (("time", "y", "x"), depth.astype(np.float32), {"units": "m"}),
-            "u": (("time", "y", "x"), u.astype(np.float32), {"units": "m/s"}),
-            "v": (("time", "y", "x"), v.astype(np.float32), {"units": "m/s"}),
-        },
-        coords={
-            "time": ("time", times_s.astype(np.float64), {"units": "s"}),
-            "y": ("y", y.astype(np.float64), {"units": "m"}),
-            "x": ("x", x.astype(np.float64), {"units": "m"}),
-        },
-        attrs={"crs": crs, "model": "synthetic"},
-    )
-
-
 def generate_synthetic_flood(
     x: np.ndarray,
     y: np.ndarray,
@@ -157,7 +94,7 @@ def generate_synthetic_flood(
         y: 1D strictly increasing y cell centres in metres.
         times_s: 1D time steps in seconds since breach.
         breach_xy: Breach coordinates (x, y) in metres.
-        params: Synthetic parameter mapping from configs/flood.yaml.
+        params: Synthetic parameter mapping from configs/flood/synthetic.yaml.
         crs: Projected CRS string.
 
     Returns:
@@ -193,4 +130,42 @@ def generate_synthetic_flood(
     u = np.where(dry_mask, 0.0, u)
     v = np.where(dry_mask, 0.0, v)
 
-    return _assemble_dataset(x_arr, y_arr, t_arr, depth, u, v, crs)
+    return assemble_flood_dataset(
+        x_arr,
+        y_arr,
+        t_arr,
+        depth,
+        u,
+        v,
+        crs=crs,
+        model="synthetic",
+    )
+
+
+def run(study_cfg: Mapping[str, Any], flood_cfg: Mapping[str, Any]) -> xr.Dataset:
+    """Build grid and time axis from configs and generate the synthetic flood Dataset.
+
+    Args:
+        study_cfg: Parsed study-area configuration dictionary.
+        flood_cfg: Parsed flood run configuration dictionary containing 'params'.
+
+    Returns:
+        Synthetic flood xarray Dataset with dims (time, y, x) and
+        'breach_time_jst' attribute set.
+    """
+    params = flood_cfg["params"]
+    x, y = grid_from_dem(study_cfg["paths"]["dem"], float(params["resolution_m"]))
+    duration_s = float(params["duration_s"])
+    interval_s = float(params["output_interval_s"])
+    times_s = np.arange(0.0, duration_s + 1e-9, interval_s, dtype=np.float64)
+    breach_xy = (float(study_cfg["breach"]["x"]), float(study_cfg["breach"]["y"]))
+    ds = generate_synthetic_flood(
+        x=x,
+        y=y,
+        times_s=times_s,
+        breach_xy=breach_xy,
+        params=params,
+        crs=str(study_cfg["crs"]),
+    )
+    ds.attrs["breach_time_jst"] = str(study_cfg["event"]["breach_time_jst"])
+    return ds

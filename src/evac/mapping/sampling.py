@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 
 import numpy as np
 import xarray as xr
@@ -25,10 +26,17 @@ def points_along_line(geom: BaseGeometry, spacing_m: float) -> np.ndarray:
         raise ValueError(f"spacing_m must be positive, got {spacing_m}.")
 
     if geom.geom_type == "MultiLineString":
-        LOGGER.warning(
-            "Received MultiLineString geometry; using its longest component."
-        )
-        line = max(geom.geoms, key=lambda part: part.length)
+        n_parts = len(geom.geoms)
+        if n_parts == 1:
+            line = geom.geoms[0]
+        elif n_parts > 1:
+            LOGGER.warning(
+                "Received MultiLineString geometry with %d parts; using its longest component.",
+                n_parts,
+            )
+            line = max(geom.geoms, key=lambda part: part.length)
+        else:
+            raise ValueError("MultiLineString geometry has no parts.")
     elif geom.geom_type == "LineString":
         line = geom
     else:
@@ -133,3 +141,19 @@ def sample_flood(
         speed[:, inside] = np.hypot(u_grid[:, iy_in, ix_in], v_grid[:, iy_in, ix_in])
 
     return depth, speed
+
+
+def count_multipart(geometries: Iterable[BaseGeometry]) -> int:
+    """Count geometries that are MultiLineStrings with more than one part.
+
+    Args:
+        geometries: Iterable of Shapely geometries.
+
+    Returns:
+        Number of MultiLineString geometries having len(geom.geoms) > 1.
+    """
+    return sum(
+        1
+        for geom in geometries
+        if geom.geom_type == "MultiLineString" and len(geom.geoms) > 1
+    )

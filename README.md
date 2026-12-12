@@ -6,6 +6,10 @@ This research project develops a computational workflow to identify safe and qui
 
 The project is an evolving research effort developed incrementally in collaboration with and with feedback from the supervising professor. Planned components and methodology will be refined as experiments and evaluations progress.
 
+## Current Status
+
+The Part 1 pipeline is built and verified on a synthetic test flood. Running the real hydrodynamic flood simulation (ANUGA) is next. Risk and passability formulation, routing, and data assimilation methods are not yet decided.
+
 ## Research Objective
 
 The objective is to evaluate road conditions under changing flood depth and flow velocity and to support time-dependent evacuation route planning. By coupling hydrodynamic flood outputs with road network representations, the workflow aims to capture how road passability changes as floodwater spreads and to provide routes that remain viable at the time a vehicle reaches each road segment.
@@ -29,62 +33,133 @@ Each stage produces standardized file outputs consumed by downstream stages, all
 
 The case study examines the 2015 Kinugawa flood in Joso City, Ibaraki, Japan. The levee breach occurred on 10 September 2015. Additional technical details, coordinates, and modeling assumptions are documented in `docs/decisions.md`.
 
-## Data and Processing
+## Data
 
-The workflow operates on four primary datasets:
+The workflow operates on four primary datasets prepared by `notebooks/00_prepare_terrain_and_network.ipynb` and the Part 1 pipeline scripts:
 
-- **Terrain:** Geospatial Information Authority of Japan (GSI) Digital Elevation Model, prepared at `data/interim/joso_dem_10m_utm54n_filled.tif`.
+- **Terrain:** Geospatial Information Authority of Japan (GSI) Digital Elevation Model, prepared at `data/interim/joso_dem_10m_utm54n_filled.tif` (unfilled backup at `data/interim/joso_dem_10m_utm54n.tif`).
 - **Road network:** OpenStreetMap drivable road network, stored as GraphML at `data/processed/network/joso_roads_utm54n_clean.graphml` alongside a GeoPackage copy (`data/processed/network/joso_roads_utm54n_clean.gpkg`).
-- **Flood data:** Time-varying water depth and flow velocity outputs from an existing hydrodynamic model (or a synthetic flood dataset during initial development), stored in a standardized NetCDF format.
-- **Road-level data:** Flood depth and flow speed associated with each road segment over time.
+- **Flood data:** Time-varying water depth and flow velocity outputs per run at `data/processed/flood/<run>/flood.nc`.
+- **Road-level data:** Per-edge flood depth and flow speed timeseries per run at `data/processed/edge_timeseries/<run>/edge_timeseries.parquet`.
 
-Dataset and study-area paths are configured in `configs/study_area.yaml`.
+Base dataset paths and directories are configured in `configs/study_area.yaml`.
 
-## Project Workflow
+## Pipeline (Part 1)
 
 Pipeline stages communicate exclusively through files in `data/` and `outputs/`.
 
-| Step | Description | Input | Output | Execution Environment |
-| --- | --- | --- | --- | --- |
-| 1. Terrain preparation | Mosaic, reproject, resample, and fill GSI DEM tiles (completed, one-off) | GSI DEM tiles | Filled 10 m DEM (GeoTIFF) | Kaggle |
-| 2. Road network preparation | Extract and clean OpenStreetMap road graph with edge geometry and IDs (completed) | OpenStreetMap | Road graph (GraphML and GeoPackage) | Kaggle |
-| 3. Flood simulation | Simulate flood depth and velocity from DEM and breach inflow (planned; synthetic flood file used initially) | Filled DEM, breach inflow | `flood.nc` (depth, velocity components, spatial and temporal coordinates) | Kaggle (ANUGA) |
-| 4. Flood-to-road mapping | Map flood depth and flow speed onto every road segment over time (planned) | Road graph, `flood.nc` | Road-segment time series table | PC |
-| 5. Inspection | Generate diagnostic maps and plots for verification and analysis (planned) | Road-level results | Figures and plots | PC |
-| 6. Risk and passability assessment | Evaluate road conditions for vehicles under changing flood conditions (planned) | Road-level flood conditions | Road risk and passability assessment | TBD |
-| 7. Evacuation routing | Determine suitable evacuation routes using time-dependent road conditions (planned) | Road network and time-dependent road conditions | Evacuation routes | TBD |
-| 8. Data assimilation and evaluation | Incorporate observations and evaluate the methodology (planned) | Observations and model outputs | Updated states and evaluation results | TBD |
+| Stage | Script | Input | Output | Where it runs | Status |
+| --- | --- | --- | --- | --- | --- |
+| 00 | `notebooks/00_prepare_terrain_and_network.ipynb` (one-off) | GSI DEM tiles, OpenStreetMap | Filled 10 m DEM (`GeoTIFF`), road graph (`GraphML`, `GeoPackage`) | Kaggle | Done |
+| 01 | `scripts/01_run_flood.py` | `configs/study_area.yaml`, `configs/flood/<model>.yaml`, filled DEM | `data/processed/flood/<run>/flood.nc` | PC (synthetic) / Kaggle (ANUGA) | Synthetic test fixture done; ANUGA code written, untested |
+| 02 | `scripts/02_map_to_edges.py` | Road graph (`GeoPackage`), `flood.nc`, `configs/mapping.yaml` | `data/processed/edge_timeseries/<run>/edge_timeseries.parquet` | PC | Done |
+| 03 | `scripts/03_inspect_edges.py` | Road graph, `flood.nc`, edge timeseries, `configs/inspection.yaml` | `outputs/figures/<run>/` (`edges_t*s.png`, `edge_timeseries.png`) | PC | Done |
 
-## Repository Structure
+## Runs
 
-- `configs/`: Project and study-area configuration.
-- `data/raw/`: Original input data.
-- `data/interim/`: Intermediate processed data.
-- `data/processed/`: Prepared datasets and model outputs.
-- `src/evac/network/`: Road network processing.
-- `src/evac/flood/`: Flood data handling and simulation interfaces.
+Every flood source is identified by a named run (for example, `synthetic` or `anuga_v1`). One configuration file per flood model lives in `configs/flood/`, and outputs for each run are stored under dedicated folders:
+
+- `data/processed/flood/<run>/flood.nc`
+- `data/processed/edge_timeseries/<run>/edge_timeseries.parquet`
+- `outputs/figures/<run>/`
+
+The `synthetic` run is a test fixture for verifying the pipeline, not a physical flood simulation.
+
+## How to Run
+
+Create the Conda environment and install the package in editable mode:
+
+```bash
+conda env create -f environment.yml
+conda activate evac
+pip install -e . --no-deps
+```
+
+Run the Part 1 pipeline on the synthetic test fixture from the project root:
+
+```bash
+python scripts/01_run_flood.py --config configs/flood/synthetic.yaml
+python scripts/02_map_to_edges.py --run synthetic
+python scripts/03_inspect_edges.py --run synthetic
+```
+
+## Repository Layout
+
+```text
+├── configs/
+│   ├── flood/
+│   │   ├── anuga_test.yaml
+│   │   └── synthetic.yaml
+│   ├── inspection.yaml
+│   ├── mapping.yaml
+│   └── study_area.yaml
+├── data/
+│   ├── interim/
+│   ├── processed/
+│   └── raw/
+├── docs/
+│   ├── conventions.md
+│   ├── decisions.md
+│   ├── flood_format.md
+│   └── running_on_kaggle.md
+├── notebooks/
+│   └── 00_prepare_terrain_and_network.ipynb
+├── outputs/
+│   ├── figures/
+│   └── results/
+├── scripts/
+│   ├── 01_run_flood.py
+│   ├── 02_map_to_edges.py
+│   └── 03_inspect_edges.py
+├── src/
+│   └── evac/
+│       ├── assimilation/
+│       ├── evaluation/
+│       ├── flood/
+│       │   ├── anuga_export.py
+│       │   ├── anuga_runner.py
+│       │   ├── grid.py
+│       │   ├── schema.py
+│       │   └── synthetic.py
+│       ├── mapping/
+│       │   ├── edges.py
+│       │   └── sampling.py
+│       ├── network/
+│       │   └── load.py
+│       ├── risk/
+│       ├── routing/
+│       └── utils/
+│           ├── config.py
+│           ├── paths.py
+│           └── plotting.py
+└── tests/
+```
+
+- `configs/`: Study-area, flood model, mapping, and inspection configuration files.
+- `data/`: Input, intermediate, and processed datasets (including per-run flood and edge tables).
+- `src/evac/network/`: Road network loading and processing.
+- `src/evac/flood/`: Flood schema validation, grid generation, and model/fixture runners.
 - `src/evac/mapping/`: Mapping flood conditions to road segments.
 - `src/evac/risk/`: Road risk and vehicle passability assessment (planned).
 - `src/evac/routing/`: Evacuation routing (planned).
 - `src/evac/assimilation/`: Data assimilation (planned).
 - `src/evac/evaluation/`: Evaluation and validation (planned).
-- `src/evac/utils/`: Shared utilities.
-- `scripts/`: Executable pipeline scripts.
-- `notebooks/`: Exploratory analysis and one-off processing.
-- `outputs/figures/`: Generated figures and maps.
+- `src/evac/utils/`: Config loading, per-run path resolution, and plotting utilities.
+- `scripts/`: Runnable stage scripts (`01`–`03`).
+- `notebooks/`: Exploratory analysis and one-off Kaggle preparation (`00`).
+- `outputs/figures/`: Generated per-run inspection figures and maps.
 - `outputs/results/`: Analysis results.
 - `tests/`: Tests, when introduced.
 - `docs/`: Project documentation.
 
 ## Computing Environment
 
-The project uses two computing environments:
-
-- **PC (Windows, conda-forge):** Used for codebase development, data processing, flood-to-road mapping, inspection, risk modeling, routing, and evaluation.
-- **Kaggle:** Used for computationally intensive hydrodynamic flood simulation with ANUGA, as well as one-off terrain and network preparation tasks.
+- **PC (Windows, conda-forge):** Codebase development, data processing, flood-to-road mapping, inspection, and downstream analysis.
+- **Kaggle:** Computationally intensive hydrodynamic flood simulation with ANUGA and one-off terrain and network preparation.
 
 ## Documentation
 
 - `docs/conventions.md`: Coding and project conventions.
 - `docs/decisions.md`: Technical decisions, assumptions, limitations, and open research questions.
 - `docs/flood_format.md`: Flood data format and interface.
+- `docs/running_on_kaggle.md`: Instructions for running ANUGA on Kaggle.

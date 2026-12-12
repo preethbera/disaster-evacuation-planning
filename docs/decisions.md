@@ -14,8 +14,11 @@
 - **D10. Terrain:** GSI DEM5A, 5 m resolution, based on airborne laser measurements. Latest available data from six tiles: 533977, 534070, 543907, 543917, 544000, and 544010, downloaded from `service.gsi.go.jp`. Source datum JGD2024, tagged as EPSG:6668 in the processing notebook. The difference is negligible for this study. The tiles were mosaicked, reprojected to EPSG:32654, resampled to 10 m, and filled using interpolation for nodata values (-9999), mostly located in the river channel. Filling used rasterio `fillnodata` with a 100 m search distance. Final file: `data/interim/joso_dem_10m_utm54n_filled.tif`. Unfilled backup: `data/interim/joso_dem_10m_utm54n.tif`. Inspection at 140.0 E found no visible seam, with a mean elevation step of -0.06 m. Reason: Produces a continuous 10 m projected DEM free of nodata gaps for mapping and flood simulation.
 - **D11. Flood-to-road mapping:** Sample points every 10 m along each road edge, always including both endpoints. Assign the nearest flood grid cell and calculate minimum, mean, and maximum depth and speed for each edge at each time step. The final statistic has not been selected. Reason: Preserves edge-level flood variation while deferring statistic selection until risk formulation.
 - **D12. Time axis:** Seconds since the levee breach, with t = 0 corresponding to 10 September 2015, 12:50 JST. Reason: Provides a uniform relative time coordinate aligned to the modelled breach onset.
-- **D13. Development order:** Develop and test flood-to-road mapping using a synthetic flood file before running the real hydrodynamic simulation. Reason: Decouples PC-side mapping development from Kaggle hydrodynamic simulation setup.
+- **D13. Development order:** Develop and test flood-to-road mapping using a synthetic flood file before running the real hydrodynamic simulation. Done and verified: the mapping reproduced the synthetic flood pattern in the inspection figures, and row count equals edges x time steps. Reason: Decouples PC-side mapping development from Kaggle hydrodynamic simulation setup.
 - **D14. Computing environment:** Windows PC with a conda-forge environment for analysis and processing. Kaggle for computationally intensive flood simulation. Reason: Separates local analysis and code development from remote compute required by ANUGA.
+- **D15. Named runs and flood configs:** Each flood source is a named run (for example, `synthetic`, `anuga_v1`) with one config file per flood model in `configs/flood/`, writing outputs under `data/processed/flood/<run>/`, `data/processed/edge_timeseries/<run>/`, and `outputs/figures/<run>/`. Reason: Keeps outputs from different flood sources and test fixtures cleanly separated and reproducible.
+- **D16. Stage numbering:** Stage `00` is the one-off Kaggle notebook (`notebooks/00_prepare_terrain_and_network.ipynb`), and executable pipeline scripts in `scripts/` start at `01`. Reason: Reflects the executed order of pipeline stages without renumbering existing scripts when new models are added.
+- **D17. ANUGA run settings (all placeholders):** Cropped domain x 404600-413000, y 3982900-3997000; dry start; reflective boundaries; Manning n 0.035; breach inflow in a 60 m radius circle with a triangular hydrograph (0 -> 673 m3/s at 3 h -> 0 at 33 h, about 40 million m3); coarse test mesh. Run names: `anuga_test` (test), `anuga_v1` (later). Reason: Establishes a fast, bounded test configuration for verifying ANUGA simulation and `flood.nc` export on Kaggle before full-duration calibration.
 
 ## Assumptions and limitations
 
@@ -27,6 +30,11 @@
 - Part 1 aims to produce plausible water depth and velocity fields, not a calibrated reproduction of the historical event.
 - The hydrodynamic model produces depth-averaged velocity, not the actual velocity experienced by a vehicle.
 - Road-level spatial accuracy is limited by the 10 m flood grid resolution.
+- The synthetic flood ignores terrain and floods the whole domain, including rivers and slopes; it is a test fixture only.
+- Bridge edges currently receive flood values from the grid beneath them; they are only flagged (`is_bridge`), not handled.
+- The network GeoPackage stores edges as MultiLineString; single-part ones are treated as plain lines. The 3 multi-part edges use their longest part, so sampling covers only part of them.
+- Roads outside the ANUGA domain are not simulated and show zero depth; this does not mean they are dry.
+- The ANUGA output is regridded to a 20 m grid using per-triangle (piecewise-constant) values.
 
 ## Open questions
 

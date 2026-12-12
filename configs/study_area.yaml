@@ -28,5 +28,7 @@ paths:
   dem_unfilled: data/interim/joso_dem_10m_utm54n.tif
   network_graphml: data/processed/network/joso_roads_utm54n_clean.graphml
   network_gpkg: data/processed/network/joso_roads_utm54n_clean.gpkg
-  flood: data/processed/flood/flood.nc
-  edge_timeseries: data/processed/edge_timeseries.parquet
+  interim_dir: data/interim
+  flood_dir: data/processed/flood
+  edge_timeseries_dir: data/processed/edge_timeseries
+  figures_dir: outputs/figures

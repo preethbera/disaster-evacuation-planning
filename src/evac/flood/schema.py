@@ -84,3 +84,49 @@ def save_flood(ds: xr.Dataset, path: str | Path) -> None:
         for var in ("depth", "u", "v")
     }
     ds.to_netcdf(flood_path, encoding=encoding)
+
+
+def assemble_flood_dataset(
+    x: np.ndarray,
+    y: np.ndarray,
+    times_s: np.ndarray,
+    depth: np.ndarray,
+    u: np.ndarray,
+    v: np.ndarray,
+    crs: str,
+    model: str,
+    breach_time_jst: str | None = None,
+) -> xr.Dataset:
+    """Assemble flood arrays into an xarray Dataset matching docs/flood_format.md.
+
+    Args:
+        x: 1D x cell-centre coordinates in metres.
+        y: 1D y cell-centre coordinates in metres.
+        times_s: 1D time coordinates in seconds since breach.
+        depth: 3D water depth array in metres, shape (time, y, x).
+        u: 3D x-velocity array in m/s, shape (time, y, x).
+        v: 3D y-velocity array in m/s, shape (time, y, x).
+        crs: Projected CRS string (for example, 'EPSG:32654').
+        model: Flood source identifier (for example, 'synthetic' or 'anuga').
+        breach_time_jst: Optional breach timestamp string in JST.
+
+    Returns:
+        xarray Dataset with float32 depth, u, v and required global attributes.
+    """
+    attrs: dict[str, str] = {"crs": crs, "model": model}
+    if breach_time_jst is not None:
+        attrs["breach_time_jst"] = breach_time_jst
+
+    return xr.Dataset(
+        data_vars={
+            "depth": (("time", "y", "x"), depth.astype(np.float32), {"units": "m"}),
+            "u": (("time", "y", "x"), u.astype(np.float32), {"units": "m/s"}),
+            "v": (("time", "y", "x"), v.astype(np.float32), {"units": "m/s"}),
+        },
+        coords={
+            "time": ("time", times_s.astype(np.float64), {"units": "s"}),
+            "y": ("y", y.astype(np.float64), {"units": "m"}),
+            "x": ("x", x.astype(np.float64), {"units": "m"}),
+        },
+        attrs=attrs,
+    )

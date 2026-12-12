@@ -26,8 +26,9 @@
 - Reusable logic belongs in `src/evac/<subpackage>/`.
 - Scripts in `scripts/` should load configurations, call functions from `src/`, and save outputs.
 - Notebooks should primarily call reusable functions from `src/`.
-- Number scripts according to pipeline stages (for example, `01_...`, `02_...`).
-- Each pipeline stage should be independently executable.
+- Scripts are numbered by pipeline stage: 00 is the one-off notebook (terrain and network preparation), scripts start at 01. Each stage can be run alone.
+- Each flood source is a named run (e.g. synthetic, anuga_v1). Outputs are stored under `data/processed/flood/<run>/`, `data/processed/edge_timeseries/<run>/` and `outputs/figures/<run>/`. Never save outputs to unnamed locations.
+- One config file per flood model in `configs/flood/`. Model-specific code lives in its own module in `src/evac/flood/` (e.g. `synthetic.py`, later `anuga_runner.py`). Shared code stays in `schema.py` and `grid.py`. Scripts contain no model logic.
 - Stages communicate through files in `data/` and `outputs/`, using documented formats.
 - Before creating a file, check whether an existing module is an appropriate location.
 - Do not create catch-all modules such as `misc`, `helpers`, or `utils2`.

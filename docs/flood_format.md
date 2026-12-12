@@ -5,6 +5,8 @@
 - NetCDF file opened using `xarray`.
 - Dataset dimensions, in order: `(time, y, x)`.
 
+Flood files are stored per run at `data/processed/flood/<run>/flood.nc`, and the global `model` attribute identifies the source.
+
 ## Variables
 
 - `depth`: Water depth in metres (`>= 0`).

@@ -1,6 +1,7 @@
 # synthetic values are test-fixture values, not physical
+run: synthetic
 model: synthetic
-synthetic:
+params:
   resolution_m: 20
   duration_s: 86400
   output_interval_s: 3600
