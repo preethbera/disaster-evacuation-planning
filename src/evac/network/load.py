@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import inspect
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -52,3 +54,36 @@ def load_edges(gpkg_path: str | Path) -> gpd.GeoDataFrame:
         gdf["is_bridge"] = gdf["is_bridge"].map(_to_bool).astype(bool)
 
     return gdf
+
+
+def load_waterways(
+    bbox_lonlat: Mapping[str, float],
+    crs: str,
+) -> gpd.GeoDataFrame:
+    """Download OSM rivers and water bodies for a lon/lat bbox and project to crs.
+
+    Args:
+        bbox_lonlat: Mapping with keys 'west', 'south', 'east', 'north' in degrees.
+        crs: Target projected CRS string (for example, 'EPSG:32654').
+
+    Returns:
+        Projected GeoDataFrame of OSM features matching waterway=river or
+        natural=water.
+    """
+    import osmnx as ox
+
+    west = float(bbox_lonlat["west"])
+    south = float(bbox_lonlat["south"])
+    east = float(bbox_lonlat["east"])
+    north = float(bbox_lonlat["north"])
+    tags = {"waterway": "river", "natural": "water"}
+
+    params = inspect.signature(ox.features_from_bbox).parameters
+    if "bbox" in params:
+        gdf = ox.features_from_bbox(bbox=(west, south, east, north), tags=tags)
+    else:
+        gdf = ox.features_from_bbox(north, south, east, west, tags=tags)
+
+    if gdf.empty:
+        return gpd.GeoDataFrame(geometry=[], crs=crs)
+    return gdf.to_crs(crs)

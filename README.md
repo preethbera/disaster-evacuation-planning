@@ -88,7 +88,9 @@ python scripts/03_inspect_edges.py --run synthetic
 ```text
 ├── configs/
 │   ├── flood/
+│   │   ├── anuga_smoke.yaml
 │   │   ├── anuga_test.yaml
+│   │   ├── anuga_v1.yaml
 │   │   └── synthetic.yaml
 │   ├── inspection.yaml
 │   ├── mapping.yaml
@@ -110,7 +112,8 @@ python scripts/03_inspect_edges.py --run synthetic
 ├── scripts/
 │   ├── 01_run_flood.py
 │   ├── 02_map_to_edges.py
-│   └── 03_inspect_edges.py
+│   ├── 03_inspect_edges.py
+│   └── 04_make_study_area_map.py
 ├── src/
 │   └── evac/
 │       ├── assimilation/
@@ -145,7 +148,7 @@ python scripts/03_inspect_edges.py --run synthetic
 - `src/evac/assimilation/`: Data assimilation (planned).
 - `src/evac/evaluation/`: Evaluation and validation (planned).
 - `src/evac/utils/`: Config loading, per-run path resolution, and plotting utilities.
-- `scripts/`: Runnable stage scripts (`01`–`03`).
+- `scripts/`: Runnable stage scripts (`01`–`04`).
 - `notebooks/`: Exploratory analysis and one-off Kaggle preparation (`00`).
 - `outputs/figures/`: Generated per-run inspection figures and maps.
 - `outputs/results/`: Analysis results.
