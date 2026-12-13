@@ -1,7 +1,9 @@
 times_s:
-  - 3600
+  - 1800
+  - 7200
   - 21600
   - 43200
+  - 86400
 variables:
   - depth_max
   - speed_max
